@@ -149,6 +149,8 @@ export function PesquisaFormModal({
 }: PesquisaFormModalProps) {
   const [activeTab, setActiveTab] = useState<"dados" | "visual" | "perguntas">("dados");
   const [salvando, setSalvando] = useState(false);
+  const [editingOrderIdx, setEditingOrderIdx] = useState<number | null>(null);
+  const [orderInputVal, setOrderInputVal] = useState("");
 
   // Dados Básicos
   const [titulo, setTitulo] = useState(pesquisaEdit?.titulo || "");
@@ -183,10 +185,12 @@ export function PesquisaFormModal({
 
   const [configVisual, setConfigVisual] = useState<ConfigVisualPesquisa>(initialVisual);
 
-  // Perguntas
+  // Perguntas (sempre ordenadas por ordem)
   const [perguntas, setPerguntas] = useState<PerguntaFormState[]>(
     perguntasEdit && perguntasEdit.length > 0
-      ? perguntasEdit.map((p) => {
+      ? [...perguntasEdit]
+          .sort((a, b) => (a.ordem ?? 0) - (b.ordem ?? 0))
+          .map((p, idx) => {
           let t: TipoPerguntaForm = "nps_0_10";
           if (p.tipo_resposta === "rating" || (p as any).tipo === "escala_1_5") t = "escala_1_5";
           else if (p.tipo_resposta === "text_open" || (p as any).tipo === "texto_aberto") t = "texto_aberto";
@@ -198,7 +202,7 @@ export function PesquisaFormModal({
             tipo: t,
             obrigatoria: p.obrigatorio ?? (p as any).obrigatoria ?? true,
             multipla_escolha: p.multipla_escolha ?? false,
-            ordem: p.ordem,
+            ordem: p.ordem ?? idx + 1,
             texto_ajuda: p.placeholder || (p as any).texto_ajuda || "",
             opcoes_lista: p.opcoes_lista || (p as any).opcoes_lista || ["Opção 1", "Opção 2", "Opção 3"],
           };
@@ -299,6 +303,22 @@ export function PesquisaFormModal({
     });
   };
 
+  const handleMovePerguntaToPosition = (fromIndex: number, rawPosition: string) => {
+    setEditingOrderIdx(null);
+    const parsed = parseInt(rawPosition, 10);
+    if (isNaN(parsed)) return;
+    const clampedPos = Math.max(1, Math.min(perguntas.length, parsed));
+    const toIndex = clampedPos - 1;
+    if (toIndex === fromIndex) return;
+
+    setPerguntas((prev) => {
+      const copy = [...prev];
+      const [moved] = copy.splice(fromIndex, 1);
+      copy.splice(toIndex, 0, moved);
+      return copy.map((p, i) => ({ ...p, ordem: i + 1 }));
+    });
+  };
+
   const handleUpdatePergunta = (
     index: number,
     field: keyof PerguntaFormState,
@@ -359,7 +379,7 @@ export function PesquisaFormModal({
           company_id: companyId || null,
           config_visual: finalConfigVisual,
         },
-        perguntas
+        perguntas.map((p, idx) => ({ ...p, ordem: idx + 1 }))
       );
       toast.success(pesquisaEdit ? "Pesquisa atualizada com sucesso!" : "Pesquisa criada com sucesso!");
       onClose();
@@ -987,9 +1007,40 @@ export function PesquisaFormModal({
                     >
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
-                          <span className="h-6 w-6 rounded-full bg-[#3E100C] text-white text-xs font-bold flex items-center justify-center">
-                            {idx + 1}
-                          </span>
+                          {editingOrderIdx === idx ? (
+                            <Input
+                              type="number"
+                              min={1}
+                              max={perguntas.length}
+                              autoFocus
+                              value={orderInputVal}
+                              onFocus={(e) => e.target.select()}
+                              onChange={(e) => setOrderInputVal(e.target.value)}
+                              onBlur={() => handleMovePerguntaToPosition(idx, orderInputVal)}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") {
+                                  e.preventDefault();
+                                  handleMovePerguntaToPosition(idx, orderInputVal);
+                                } else if (e.key === "Escape") {
+                                  e.preventDefault();
+                                  setEditingOrderIdx(null);
+                                }
+                              }}
+                              className="h-6 w-12 px-1 text-center text-xs font-bold rounded-full border-[#E05A10] focus-visible:ring-[#E05A10]"
+                            />
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingOrderIdx(idx);
+                                setOrderInputVal(String(idx + 1));
+                              }}
+                              title="Clique para digitar a posição desejada"
+                              className="h-6 w-6 rounded-full bg-[#3E100C] hover:bg-[#E05A10] text-white text-xs font-bold flex items-center justify-center cursor-pointer transition-colors"
+                            >
+                              {idx + 1}
+                            </button>
+                          )}
                           <Badge
                             variant="secondary"
                             className={

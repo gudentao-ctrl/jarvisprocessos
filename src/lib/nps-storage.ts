@@ -176,6 +176,11 @@ function sanitizeSurveyConfigVisual(cv?: any): ConfigVisualPesquisa {
   return clean;
 }
 
+function sortPerguntasByOrdem(perguntas?: PesquisaPergunta[]): PesquisaPergunta[] {
+  if (!Array.isArray(perguntas)) return [];
+  return [...perguntas].sort((a, b) => (a.ordem ?? 0) - (b.ordem ?? 0));
+}
+
 // ---------------------------------------------------------------------------
 // OPERAÇÕES DE PESQUISA (CRUD)
 // ---------------------------------------------------------------------------
@@ -186,6 +191,7 @@ export async function getPesquisasList(companyId?: string | null): Promise<Pesqu
   if (error) throw new Error("Não foi possível carregar as pesquisas.");
   return enrichPesquisas((data || []).map((row: any) => ({
     ...row,
+    perguntas: sortPerguntasByOrdem(row.perguntas),
     config_visual: sanitizeSurveyConfigVisual(row.config_visual),
   })) as unknown as Pesquisa[]);
 }
@@ -196,6 +202,7 @@ export async function getPesquisaByHash(token: string): Promise<Pesquisa | null>
   if (error) throw new Error("Não foi possível carregar a pesquisa.");
   const p = data as unknown as Pesquisa | null;
   if (p) {
+    p.perguntas = sortPerguntasByOrdem(p.perguntas);
     p.config_visual = sanitizeSurveyConfigVisual(p.config_visual);
   }
   return p;
@@ -206,6 +213,7 @@ export async function getPesquisaById(id: string): Promise<Pesquisa | null> {
   if (error) throw new Error("Não foi possível carregar a pesquisa.");
   const p = data as unknown as Pesquisa | null;
   if (p) {
+    p.perguntas = sortPerguntasByOrdem(p.perguntas);
     p.config_visual = sanitizeSurveyConfigVisual(p.config_visual);
   }
   return p;
