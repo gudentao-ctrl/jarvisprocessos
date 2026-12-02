@@ -34,6 +34,7 @@
 - People modules persist through company-and-action-scoped database policies, never local data fallbacks; public surveys expose token-scoped definitions and validated transactional submissions only.
 - Preserve answered survey question identities and semantics; delete surveys transactionally after authorization to avoid partial removal and foreign-key failures.
 - Store survey multiple-choice flags on questions with legacy visual-config compatibility, and validate selections in both public submissions and integrity triggers; this keeps editing and public answers consistent.
+- Survey auto-advance must be cancellable and tied to the answered index; validate all required answers before submission so repeated taps cannot skip questions.
 - Financial shared-store reads and writes must fail explicitly on database errors and never mutate a process-global fallback; worker memory is neither persistence nor tenant isolation.
 - Never export components or helpers from route files (they bypass code splitting and land in the first download), and import PDF/spreadsheet/canvas libraries only inside the export handler; load map export libraries only when exporting, run independent People summary reads concurrently, and use the active-company context as the map's single company source; this reduces initial work and prevents stale-company races.
 - Authorize storage objects by company prefix or recorded legacy company binding plus the granular tool action, and embed report logos only by downloading private logo-bucket paths; never fetch stored URLs server-side.

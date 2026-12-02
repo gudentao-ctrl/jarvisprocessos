@@ -1,10 +1,11 @@
 // src/components/nps/PublicSurveyView.tsx
 // Componente Público e Anônimo para Resposta de Pesquisas NPS e eNPS (Estilo Typeform - One Question at a Time)
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { getPesquisaByHash, saveRespostaPublica } from "@/lib/nps-storage";
 import { Pesquisa, PesquisaPergunta } from "@/lib/nps-types";
+import { firstMissingSurveyAnswer, nextSurveyQuestionIndex } from "@/lib/survey-answers";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -92,6 +93,20 @@ export function PublicSurveyView({ hash }: PublicSurveyViewProps) {
   const [outrosTexts, setOutrosTexts] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isCompleted, setIsCompleted] = useState(false);
+  const advanceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const cancelAutoAdvance = () => {
+    if (advanceTimer.current !== null) {
+      clearTimeout(advanceTimer.current);
+      advanceTimer.current = null;
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      if (advanceTimer.current !== null) clearTimeout(advanceTimer.current);
+    };
+  }, [currentQuestionIndex, hash]);
 
   // Carrega a pesquisa pelo hash da URL
   useEffect(() => {
@@ -196,19 +211,23 @@ export function PublicSurveyView({ hash }: PublicSurveyViewProps) {
   const isDarkCard = useMemo(() => isColorDark(visual.card_bg_color), [visual.card_bg_color]);
   const isDarkBg = useMemo(() => isColorDark(visual.bg_color), [visual.bg_color]);
 
-  // Manipulação de resposta com auto-advance para classificações numéricas (300ms)
+  const scheduleAutoAdvance = () => {
+    cancelAutoAdvance();
+    const answeredIndex = currentQuestionIndex;
+    advanceTimer.current = setTimeout(() => {
+      advanceTimer.current = null;
+      setCurrentQuestionIndex((current) => nextSurveyQuestionIndex(current, answeredIndex, totalQuestions));
+    }, 300);
+  };
+
+  // Um único avanço por pergunta, mesmo com toques repetidos.
   const handleSelectScore = (perguntaId: string, nota: number) => {
     setAnswers((prev) => ({
       ...prev,
       [perguntaId]: { valor_nota: nota },
     }));
 
-    // Auto-advance
-    setTimeout(() => {
-      if (currentQuestionIndex < totalQuestions - 1) {
-        setCurrentQuestionIndex((prev) => prev + 1);
-      }
-    }, 300);
+    scheduleAutoAdvance();
   };
 
   const handleTextChange = (perguntaId: string, texto: string) => {
@@ -231,7 +250,7 @@ export function PublicSurveyView({ hash }: PublicSurveyViewProps) {
       isOutrosOption(opt) && outrosVal.trim() ? `${opt}: ${outrosVal.trim()}` : opt,
     );
     const finalVal = question.multipla_escolha ? JSON.stringify(formatted) : formatted[0];
-    handleTextChange(question.id, finalVal);
+    handleTextChange(question.id, finalVal ?? "");
   };
 
   const validateCurrentQuestion = (): boolean => {
@@ -254,6 +273,7 @@ export function PublicSurveyView({ hash }: PublicSurveyViewProps) {
   };
 
   const handleNext = () => {
+    cancelAutoAdvance();
     if (!validateCurrentQuestion()) return;
 
     if (currentQuestionIndex < totalQuestions - 1) {
@@ -262,13 +282,22 @@ export function PublicSurveyView({ hash }: PublicSurveyViewProps) {
   };
 
   const handlePrev = () => {
+    cancelAutoAdvance();
     if (currentQuestionIndex > 0) {
       setCurrentQuestionIndex((prev) => prev - 1);
     }
   };
 
   const handleSubmit = async () => {
-    if (!pesquisa) return;
+    cancelAutoAdvance();
+    if (!pesquisa || isSubmitting) return;
+
+    const missingIndex = firstMissingSurveyAnswer(perguntas, answers);
+    if (missingIndex !== -1) {
+      setCurrentQuestionIndex(missingIndex);
+      toast.error(`Responda a pergunta ${missingIndex + 1} antes de finalizar. Suas outras respostas foram mantidas.`);
+      return;
+    }
 
     if (!validateCurrentQuestion()) return;
 
@@ -648,11 +677,9 @@ export function PublicSurveyView({ hash }: PublicSurveyViewProps) {
                               setSelectedOptsByQ((prev) => ({ ...prev, [currentQuestion.id]: nextOpts }));
                               syncSelecaoAnswer(currentQuestion, nextOpts, outrosVal);
                               if (!isOutrosOption(opcao)) {
-                                setTimeout(() => {
-                                  if (currentQuestionIndex < totalQuestions - 1) {
-                                    setCurrentQuestionIndex((prev) => prev + 1);
-                                  }
-                                }, 300);
+                                scheduleAutoAdvance();
+                              } else {
+                                cancelAutoAdvance();
                               }
                             }
                           }}

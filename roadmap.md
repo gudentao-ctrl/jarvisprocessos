@@ -1,5 +1,7 @@
 # Roadmap
 
+- [ ] Corrigir envio da pesquisa que acusa perguntas obrigatórias após preenchimento; reproduzir transições rápidas e validar envio no computador/celular.
+
 - [x] Arquivo enviado aplicado: múltiplas escolhas nas pesquisas com validação e preservação de perguntas respondidas; nove testes passaram, envio real conferido no computador/celular e dados temporários excluídos; erros existentes de publicação corrigidos.
 
 - [x] Google Agenda: erro de redirect corrigido com modo manual e bloqueio explícito de redirecionamentos; seis testes passaram e vínculo/conflito real conferidos no preview em computador e celular; publicação solicitada, validação ao vivo pendente.
