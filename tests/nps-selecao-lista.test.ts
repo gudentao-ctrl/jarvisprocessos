@@ -8,6 +8,15 @@ import {
 import type { Pesquisa } from "../src/lib/nps-types";
 
 describe("NPS/eNPS seleção em lista, múltipla escolha, Outros e ordenação", () => {
+  it("preserva múltipla escolha salva diretamente na pergunta sem configuração legada", () => {
+    const normalized = normalizePesquisa({
+      id: "p1", titulo: "Pesquisa", tipo: "nps", status: "ativa",
+      url_hash: "abc12345678901234567890", created_at: "2026-12-02T00:00:00Z",
+      perguntas: [{ id: "q1", ordem: 1, titulo_pergunta: "Motivos", tipo_resposta: "selecao_lista", obrigatorio: true, multipla_escolha: true, opcoes_lista: ["Preço", "Qualidade"] }],
+    });
+    expect(normalized.perguntas?.[0]?.multipla_escolha).toBe(true);
+  });
+
   it("ordena perguntas por ordem crescente mesmo quando retornam fora de ordem do banco", () => {
     const sorted = sortPerguntasByOrdem([
       { id: "q3", ordem: 3, titulo_pergunta: "Terceira", tipo_resposta: "text_open", obrigatorio: false },

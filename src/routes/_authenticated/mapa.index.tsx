@@ -856,7 +856,7 @@ function MapaPage() {
 
   // Opções para o filtro de diretrizes (baseado nas 16 diretrizes oficiais + personalizadas)
   const allDiretrizFilterOptions = useMemo(() => {
-    const list = OFFICIAL_DIRETRIZES.map((d) => ({
+    const list: { number: number; title: string; label: string }[] = OFFICIAL_DIRETRIZES.map((d) => ({
       number: d.number,
       title: d.title,
       label: `Diretriz ${d.number} - ${d.title}`,

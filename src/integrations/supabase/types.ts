@@ -2739,6 +2739,7 @@ export type Database = {
           created_at: string | null
           created_by: string | null
           id: string
+          multipla_escolha: boolean
           obrigatorio: boolean | null
           opcoes_lista: string[] | null
           ordem: number | null
@@ -2753,6 +2754,7 @@ export type Database = {
           created_at?: string | null
           created_by?: string | null
           id?: string
+          multipla_escolha?: boolean
           obrigatorio?: boolean | null
           opcoes_lista?: string[] | null
           ordem?: number | null
@@ -2766,6 +2768,7 @@ export type Database = {
           created_at?: string | null
           created_by?: string | null
           id?: string
+          multipla_escolha?: boolean
           obrigatorio?: boolean | null
           opcoes_lista?: string[] | null
           ordem?: number | null
@@ -4835,6 +4838,10 @@ export type Database = {
       }
       is_access_superadmin: {
         Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      is_valid_selecao_lista_value: {
+        Args: { _multipla: boolean; _opcoes: string[]; _val: string }
         Returns: boolean
       }
       register_push_subscription: {

@@ -134,6 +134,13 @@
       "when": 1794706177927,
       "tag": "0018_meeting_records_private",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796236054605,
+      "tag": "0019_survey_multiple_choice",
+      "breakpoints": true
     }
   ]
 }

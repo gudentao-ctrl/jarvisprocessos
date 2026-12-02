@@ -49,7 +49,7 @@ export async function fetchDreTemplate(companyId: string): Promise<DreBlock[] | 
 export async function saveDreTemplate(companyId: string, blocks: DreBlock[]): Promise<void> {
   const { error } = await supabase
     .from("torre_dre_templates")
-    .upsert({ company_id: companyId, blocks: blocks as unknown as Json }, { onConflict: "company_id" });
+    .upsert({ company_id: companyId, blocks: blocks as unknown as NonNullable<Json> }, { onConflict: "company_id" });
   fail(error, "Não foi possível salvar o modelo de DRE");
 }
 
@@ -81,7 +81,7 @@ export async function saveDreRecord(input: {
       company_id: input.companyId,
       month_year: input.monthYear,
       mode: input.mode,
-      blocks: input.blocks as unknown as Json,
+      blocks: input.blocks as unknown as NonNullable<Json>,
       notes: input.notes ?? null,
     },
     { onConflict: "company_id,month_year,mode" },
@@ -150,7 +150,7 @@ export async function saveMaturityRecord(rec: {
     {
       company_id: rec.company_id,
       month_year: rec.month_year,
-      answers: rec.answers as unknown as Json,
+      answers: rec.answers as unknown as NonNullable<Json>,
       notes: rec.notes?.slice(0, 5000) || null,
     },
     { onConflict: "company_id,month_year" },
@@ -175,7 +175,7 @@ export async function fetchRoadmapCockpit(companyId: string): Promise<RoadmapCoc
 export async function saveRoadmapCockpit(companyId: string, cockpit: RoadmapCockpitData): Promise<void> {
   const { error } = await supabase
     .from("roadmap_cockpits")
-    .upsert({ company_id: companyId, data: { ...cockpit, company_id: companyId } as unknown as Json }, { onConflict: "company_id" });
+    .upsert({ company_id: companyId, data: { ...cockpit, company_id: companyId } as unknown as NonNullable<Json> }, { onConflict: "company_id" });
   fail(error, "Não foi possível salvar o cockpit");
 }
 

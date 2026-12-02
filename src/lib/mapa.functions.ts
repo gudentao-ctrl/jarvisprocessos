@@ -144,6 +144,8 @@ function buildMetaTag(data: {
   gravity?: number | null;
   urgency?: number | null;
   trend?: number | null;
+  order_index?: number;
+  diretriz_number?: number;
 }) {
   return `[MAPA_META:${JSON.stringify(data)}]`;
 }

@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
+import type { Database } from "@/integrations/supabase/types";
 
 const BUCKET_NAME = "mentoria-docs";
 const MAX_FILE_SIZE_BYTES = 52428800; // 50MB
@@ -220,7 +221,7 @@ export const updateMentoriaBehavioralProfile = createServerFn({ method: "POST" }
       }
     }
 
-    const updatePayload: Record<string, any> = {
+    const updatePayload: Database["public"]["Tables"]["mentorias"]["Update"] = {
       behavioral_profile: cleanProfile,
       updated_at: new Date().toISOString(),
     };
