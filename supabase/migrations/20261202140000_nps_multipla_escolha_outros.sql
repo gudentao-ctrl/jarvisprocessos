@@ -215,7 +215,11 @@ BEGIN
       IF n IS NULL OR n < (CASE WHEN q.tipo_resposta = 'rating' THEN 1 ELSE 0 END) OR n > (CASE WHEN q.tipo_resposta = 'rating' THEN 5 ELSE 10 END) THEN
         RAISE EXCEPTION 'Nota inválida';
       END IF;
-    ELSIF q.tipo_resposta = 'selecao_lista' AND NOT public.is_valid_selecao_lista_value(item->>'valor_texto', q.opcoes_lista, coalesce(q.multipla_escolha, false)) THEN
+    ELSIF q.tipo_resposta = 'selecao_lista' AND NOT public.is_valid_selecao_lista_value(
+      item->>'valor_texto',
+      q.opcoes_lista,
+      coalesce(q.multipla_escolha, false) OR coalesce((survey.config_visual->'multipla_escolha_ids') ? q.id::text, false)
+    ) THEN
       RAISE EXCEPTION 'Opção inválida';
     END IF;
   END LOOP;
@@ -256,13 +260,17 @@ AS $$
 DECLARE
   sid uuid;
   q public.pesquisa_perguntas;
+  cv jsonb;
 BEGIN
   IF TG_TABLE_NAME = 'pesquisa_respostas' THEN
     IF NEW.session_id IS NULL OR btrim(NEW.session_id) = '' THEN
       RAISE EXCEPTION 'Sessão obrigatória';
     END IF;
   ELSIF TG_TABLE_NAME = 'pesquisa_respostas_itens' THEN
-    SELECT pesquisa_id INTO sid FROM public.pesquisa_respostas WHERE id = NEW.resposta_id;
+    SELECT r.pesquisa_id, p.config_visual INTO sid, cv
+    FROM public.pesquisa_respostas r
+    JOIN public.pesquisas p ON p.id = r.pesquisa_id
+    WHERE r.id = NEW.resposta_id;
     SELECT * INTO q FROM public.pesquisa_perguntas WHERE id = NEW.pergunta_id;
     IF sid IS NULL OR q.pesquisa_id IS DISTINCT FROM sid THEN
       RAISE EXCEPTION 'Pergunta e resposta devem pertencer à mesma pesquisa';
@@ -270,7 +278,11 @@ BEGIN
     IF q.tipo_resposta IN ('nps_score', 'rating') AND (NEW.valor_nota IS NULL OR NEW.valor_nota < (CASE WHEN q.tipo_resposta = 'rating' THEN 1 ELSE 0 END) OR NEW.valor_nota > (CASE WHEN q.tipo_resposta = 'rating' THEN 5 ELSE 10 END)) THEN
       RAISE EXCEPTION 'Nota inválida';
     END IF;
-    IF q.tipo_resposta = 'selecao_lista' AND NOT public.is_valid_selecao_lista_value(NEW.valor_texto, q.opcoes_lista, coalesce(q.multipla_escolha, false)) THEN
+    IF q.tipo_resposta = 'selecao_lista' AND NOT public.is_valid_selecao_lista_value(
+      NEW.valor_texto,
+      q.opcoes_lista,
+      coalesce(q.multipla_escolha, false) OR coalesce((cv->'multipla_escolha_ids') ? q.id::text, false)
+    ) THEN
       RAISE EXCEPTION 'Opção inválida';
     END IF;
     IF length(coalesce(NEW.valor_texto, '')) > 5000 THEN

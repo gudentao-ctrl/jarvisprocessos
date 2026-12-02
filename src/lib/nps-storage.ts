@@ -268,7 +268,15 @@ export async function saveRespostaPublica(token: string, itens: Array<{ pergunta
   let sessionId = localStorage.getItem(key);
   if (!sessionId) { sessionId = crypto.randomUUID(); localStorage.setItem(key, sessionId); }
   const { error } = await supabase.rpc("submit_public_survey", { _token: token, _session_id: sessionId, _items: itens as any });
-  if (error) throw new Error(error.message.includes("já registrada") ? "Resposta já registrada neste navegador." : "Não foi possível enviar. Responda todas as perguntas obrigatórias e tente novamente.");
+  if (error) {
+    if (error.message.includes("já registrada")) {
+      throw new Error("Resposta já registrada neste navegador.");
+    }
+    if (error.message.includes("Responda todas as perguntas obrigatórias")) {
+      throw new Error("Não foi possível enviar. Responda todas as perguntas obrigatórias e tente novamente.");
+    }
+    throw new Error(error.message || "Não foi possível enviar as respostas. Tente novamente.");
+  }
   return true;
 }
 
