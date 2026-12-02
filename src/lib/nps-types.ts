@@ -30,6 +30,7 @@ export interface PesquisaPergunta {
   titulo_pergunta: string;
   tipo_resposta: TipoResposta;
   obrigatorio: boolean;
+  multipla_escolha?: boolean;
   placeholder?: string;
   opcoes_lista?: string[]; // Opções para perguntas do tipo 'selecao_lista'
 }
@@ -90,9 +91,11 @@ export interface NpsRelatorioConsolidado {
   questoesStats: Array<{
     perguntaTexto: string;
     tipo: string;
+    multiplaEscolha?: boolean;
     totalRespostas: number;
     media: number | null;
     distribuicao: Record<string, number>;
+    outrosComentarios?: Array<{ texto: string; data: string }>;
   }>;
   feedbacksAbertos: Array<{ perguntaTexto: string; comentario: string; respondente?: string; data: string }>;
   totalRespondentes: number;

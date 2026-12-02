@@ -132,6 +132,7 @@ interface PerguntaFormState {
   texto_pergunta: string;
   tipo: TipoPerguntaForm;
   obrigatoria: boolean;
+  multipla_escolha?: boolean;
   ordem: number;
   texto_ajuda?: string;
   opcoes_lista?: string[];
@@ -196,6 +197,7 @@ export function PesquisaFormModal({
             texto_pergunta: p.titulo_pergunta || (p as any).texto_pergunta || "",
             tipo: t,
             obrigatoria: p.obrigatorio ?? (p as any).obrigatoria ?? true,
+            multipla_escolha: p.multipla_escolha ?? false,
             ordem: p.ordem,
             texto_ajuda: p.placeholder || (p as any).texto_ajuda || "",
             opcoes_lista: p.opcoes_lista || (p as any).opcoes_lista || ["Opção 1", "Opção 2", "Opção 3"],
@@ -264,6 +266,7 @@ export function PesquisaFormModal({
         texto_pergunta: textoDefault,
         tipo: tipoPergunta,
         obrigatoria: true,
+        multipla_escolha: false,
         ordem: prev.length + 1,
         texto_ajuda: textoAjuda,
         opcoes_lista: opcoesDefault,
@@ -1012,6 +1015,11 @@ export function PesquisaFormModal({
                               Obrigatória
                             </Badge>
                           )}
+                          {perg.tipo === "selecao_lista" && perg.multipla_escolha && (
+                            <Badge variant="outline" className="text-[10px] text-emerald-700 border-emerald-300 bg-emerald-50/50">
+                              Múltipla Escolha
+                            </Badge>
+                          )}
                         </div>
 
                         <div className="flex items-center gap-1">
@@ -1142,11 +1150,14 @@ export function PesquisaFormModal({
                               </div>
                             ))}
                           </div>
+                          <p className="text-[11px] text-muted-foreground pt-1">
+                            Dica: inclua uma alternativa chamada <strong>"Outros"</strong> para abrir um campo de texto livre quando selecionada.
+                          </p>
                         </div>
                       )}
 
                       <div className="grid grid-cols-1 md:grid-cols-4 gap-3 pt-1">
-                        <div className="md:col-span-3 space-y-1">
+                        <div className="md:col-span-2 space-y-1">
                           <Label className="text-[11px] text-muted-foreground">
                             Texto de Ajuda / Subtítulo (Opcional)
                           </Label>
@@ -1160,14 +1171,27 @@ export function PesquisaFormModal({
                           />
                         </div>
 
-                        <div className="flex items-center justify-end gap-2 pt-4">
-                          <span className="text-xs text-muted-foreground">Obrigatória</span>
-                          <Switch
-                            checked={perg.obrigatoria}
-                            onCheckedChange={(checked) =>
-                              handleUpdatePergunta(idx, "obrigatoria", checked)
-                            }
-                          />
+                        <div className="md:col-span-2 flex items-center justify-end gap-4 pt-4">
+                          {perg.tipo === "selecao_lista" && (
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs text-muted-foreground">Múltipla escolha</span>
+                              <Switch
+                                checked={!!perg.multipla_escolha}
+                                onCheckedChange={(checked) =>
+                                  handleUpdatePergunta(idx, "multipla_escolha", checked)
+                                }
+                              />
+                            </div>
+                          )}
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs text-muted-foreground">Obrigatória</span>
+                            <Switch
+                              checked={perg.obrigatoria}
+                              onCheckedChange={(checked) =>
+                                handleUpdatePergunta(idx, "obrigatoria", checked)
+                              }
+                            />
+                          </div>
                         </div>
                       </div>
                     </div>

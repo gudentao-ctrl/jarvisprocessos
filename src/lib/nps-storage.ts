@@ -16,6 +16,71 @@ export function generatePublicSurveyLink(survey: Pesquisa, origin?: string): str
 }
 export const NPS_REALTIME_CHANNEL = "maia_nps_sync_hub_v1";
 
+function parseSelecaoListaItems(
+  valorTexto: string,
+  opcoesLista: string[] = [],
+): Array<{ option: string; customText?: string }> {
+  const trimmed = valorTexto.trim();
+  if (!trimmed) return [];
+
+  let rawItems: string[] = [trimmed];
+  if (trimmed.startsWith("[")) {
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (Array.isArray(parsed)) {
+        rawItems = parsed.map((x) => String(x).trim()).filter(Boolean);
+      }
+    } catch {
+      rawItems = [trimmed];
+    }
+  }
+
+  return rawItems.map((raw) => {
+    const exact = opcoesLista.find((opt) => opt === raw);
+    if (exact) return { option: exact };
+
+    const prefixed = opcoesLista.find((opt) => raw.startsWith(`${opt}:`));
+    if (prefixed) {
+      return {
+        option: prefixed,
+        customText: raw.slice(prefixed.length + 1).trim(),
+      };
+    }
+
+    const colonIdx = raw.indexOf(":");
+    if (colonIdx > 0) {
+      const prefix = raw.slice(0, colonIdx).trim();
+      const normPrefix = prefix
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "");
+      if (normPrefix.startsWith("outro")) {
+        return {
+          option: prefix,
+          customText: raw.slice(colonIdx + 1).trim(),
+        };
+      }
+    }
+
+    return { option: raw };
+  });
+}
+
+function formatSelecaoListaForExport(valorTexto: string): string {
+  const trimmed = valorTexto.trim();
+  if (trimmed.startsWith("[")) {
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (Array.isArray(parsed)) {
+        return parsed.map((x) => String(x).trim()).filter(Boolean).join(", ");
+      }
+    } catch {
+      return trimmed;
+    }
+  }
+  return trimmed;
+}
+
 // ---------------------------------------------------------------------------
 // CÁLCULO DO SCORE NPS E DISTRIBUIÇÃO
 // ---------------------------------------------------------------------------
@@ -239,23 +304,33 @@ export async function getRelatorioConsolidado(pesquisaId: string): Promise<NpsRe
         mediaRating: count > 0 ? Math.round((soma / count) * 10) / 10 : 0,
       };
     } else if (perg.tipo_resposta === "selecao_lista") {
-      // Lista de seleção / múltipla escolha
+      // Lista de seleção / múltipla escolha + "Outros: texto"
       const distOpcoes: Record<string, number> = {};
       (perg.opcoes_lista || []).forEach((opc) => {
         distOpcoes[opc] = 0;
       });
+      const outrosComentarios: Array<{ texto: string; data: string }> = [];
 
       respostas.forEach((r) => {
         const it = r.itens.find((i) => i.pergunta_id === perg.id);
         if (it && it.valor_texto && it.valor_texto.trim()) {
-          const val = it.valor_texto.trim();
-          distOpcoes[val] = (distOpcoes[val] || 0) + 1;
+          const parsed = parseSelecaoListaItems(it.valor_texto, perg.opcoes_lista || []);
+          parsed.forEach(({ option, customText }) => {
+            distOpcoes[option] = (distOpcoes[option] || 0) + 1;
+            if (customText) {
+              outrosComentarios.push({
+                texto: customText,
+                data: r.created_at,
+              });
+            }
+          });
         }
       });
 
       return {
         pergunta: perg,
         distribuicao: distOpcoes,
+        outrosComentarios,
       };
     } else {
       // Texto aberto
@@ -283,7 +358,11 @@ export async function getRelatorioConsolidado(pesquisaId: string): Promise<NpsRe
     perguntas.forEach((p) => {
       const it = r.itens.find((item) => item.pergunta_id === p.id);
       if (it) {
-        mapValores[p.titulo_pergunta] = it.valor_nota ?? it.valor_texto ?? "";
+        if (p.tipo_resposta === "selecao_lista" && it.valor_texto) {
+          mapValores[p.titulo_pergunta] = formatSelecaoListaForExport(it.valor_texto);
+        } else {
+          mapValores[p.titulo_pergunta] = it.valor_nota ?? it.valor_texto ?? "";
+        }
       } else {
         mapValores[p.titulo_pergunta] = "";
       }
@@ -298,9 +377,9 @@ export async function getRelatorioConsolidado(pesquisaId: string): Promise<NpsRe
 
   // Mapeamento de feedbacks abertos para PesquisaRelatorioModal
   const feedbacksAbertos: Array<{ perguntaTexto: string; comentario: string; respondente?: string; data: string }> = [];
-  perguntasResultados.forEach((pr) => {
+  perguntasResultados.forEach((pr: any) => {
     if (pr.comentariosTexto) {
-      pr.comentariosTexto.forEach((c) => {
+      pr.comentariosTexto.forEach((c: { texto: string; data: string }) => {
         feedbacksAbertos.push({
           perguntaTexto: pr.pergunta.titulo_pergunta,
           comentario: c.texto,
@@ -308,10 +387,19 @@ export async function getRelatorioConsolidado(pesquisaId: string): Promise<NpsRe
         });
       });
     }
+    if (pr.outrosComentarios) {
+      pr.outrosComentarios.forEach((c: { texto: string; data: string }) => {
+        feedbacksAbertos.push({
+          perguntaTexto: pr.pergunta.titulo_pergunta,
+          comentario: `[Outros] ${c.texto}`,
+          data: c.data,
+        });
+      });
+    }
   });
 
   // Mapeamento de questoesStats
-  const questoesStats = perguntasResultados.map((pr) => {
+  const questoesStats = perguntasResultados.map((pr: any) => {
     let tipoFormatado = "texto_aberto";
     if (pr.pergunta.tipo_resposta === "nps_score") tipoFormatado = "nps_0_10";
     else if (pr.pergunta.tipo_resposta === "rating") tipoFormatado = "escala_1_5";
@@ -320,9 +408,11 @@ export async function getRelatorioConsolidado(pesquisaId: string): Promise<NpsRe
     return {
       perguntaTexto: pr.pergunta.titulo_pergunta,
       tipo: tipoFormatado,
+      multiplaEscolha: Boolean(pr.pergunta.multipla_escolha),
       totalRespostas: respostas.length,
       media: pr.mediaRating ?? null,
       distribuicao: pr.distribuicao || {},
+      outrosComentarios: pr.outrosComentarios || [],
     };
   });
 
@@ -403,6 +493,7 @@ export async function savePesquisaCompleta(
         titulo_pergunta: p.titulo_pergunta || (p as any).texto_pergunta || "Pergunta",
         tipo_resposta: tipoResposta,
         obrigatorio: p.obrigatorio ?? (p as any).obrigatoria ?? true,
+        multipla_escolha: Boolean(p.multipla_escolha),
         placeholder: p.placeholder || (p as any).texto_ajuda || "",
         opcoes_lista: p.opcoes_lista || (p as any).opcoes_lista || [],
       };

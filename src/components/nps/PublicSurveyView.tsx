@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { getPesquisaByHash, saveRespostaPublica } from "@/lib/nps-storage";
 import { Pesquisa, PesquisaPergunta } from "@/lib/nps-types";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Progress } from "@/components/ui/progress";
 import { toast } from "sonner";
@@ -14,12 +15,30 @@ import {
   ArrowRight,
   ArrowLeft,
   CheckCircle2,
+  CheckSquare,
+  Square,
   Heart,
   Send,
   Star,
   Building2,
   Lock,
 } from "lucide-react";
+
+function isOutrosOption(opcao: string): boolean {
+  const norm = opcao
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+  return (
+    norm === "outros" ||
+    norm === "outro" ||
+    norm.startsWith("outros ") ||
+    norm.startsWith("outro ") ||
+    norm.startsWith("outros(") ||
+    norm.startsWith("outro(")
+  );
+}
 
 export interface PublicSurveyViewProps {
   hash: string;
@@ -69,6 +88,8 @@ export function PublicSurveyView({ hash }: PublicSurveyViewProps) {
   const [hasStarted, setHasStarted] = useState(false);
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, { valor_nota?: number; valor_texto?: string }>>({});
+  const [selectedOptsByQ, setSelectedOptsByQ] = useState<Record<string, string[]>>({});
+  const [outrosTexts, setOutrosTexts] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isCompleted, setIsCompleted] = useState(false);
 
@@ -197,17 +218,43 @@ export function PublicSurveyView({ hash }: PublicSurveyViewProps) {
     }));
   };
 
-  const handleNext = () => {
-    if (!currentQuestion) return;
+  const syncSelecaoAnswer = (
+    question: PesquisaPergunta,
+    selectedOpts: string[],
+    outrosVal: string,
+  ) => {
+    if (selectedOpts.length === 0) {
+      handleTextChange(question.id, "");
+      return;
+    }
+    const formatted = selectedOpts.map((opt) =>
+      isOutrosOption(opt) && outrosVal.trim() ? `${opt}: ${outrosVal.trim()}` : opt,
+    );
+    const finalVal = question.multipla_escolha ? JSON.stringify(formatted) : formatted[0];
+    handleTextChange(question.id, finalVal);
+  };
 
-    // Validação de obrigatoriedade
+  const validateCurrentQuestion = (): boolean => {
+    if (!currentQuestion) return true;
+    const resp = answers[currentQuestion.id];
     if (currentQuestion.obrigatorio) {
-      const resp = answers[currentQuestion.id];
       if (!resp || (resp.valor_nota === undefined && !resp.valor_texto?.trim())) {
         toast.error("Por favor, responda esta pergunta antes de prosseguir.");
-        return;
+        return false;
+      }
+      if (currentQuestion.tipo_resposta === "selecao_lista") {
+        const selOpts = selectedOptsByQ[currentQuestion.id] || [];
+        if (selOpts.some(isOutrosOption) && !(outrosTexts[currentQuestion.id] || "").trim()) {
+          toast.error("Por favor, especifique a opção 'Outros' antes de prosseguir.");
+          return false;
+        }
       }
     }
+    return true;
+  };
+
+  const handleNext = () => {
+    if (!validateCurrentQuestion()) return;
 
     if (currentQuestionIndex < totalQuestions - 1) {
       setCurrentQuestionIndex((prev) => prev + 1);
@@ -223,22 +270,17 @@ export function PublicSurveyView({ hash }: PublicSurveyViewProps) {
   const handleSubmit = async () => {
     if (!pesquisa) return;
 
-    // Validação da última pergunta se obrigatória
-    if (currentQuestion?.obrigatorio) {
-      const resp = answers[currentQuestion.id];
-      if (!resp || (resp.valor_nota === undefined && !resp.valor_texto?.trim())) {
-        toast.error("Por favor, preencha a resposta antes de finalizar.");
-        return;
-      }
-    }
+    if (!validateCurrentQuestion()) return;
 
     try {
       setIsSubmitting(true);
-      const itens = Object.entries(answers).map(([pergunta_id, val]) => ({
-        pergunta_id,
-        valor_nota: val.valor_nota,
-        valor_texto: val.valor_texto,
-      }));
+      const itens = Object.entries(answers)
+        .filter(([, val]) => val.valor_nota !== undefined || (val.valor_texto !== undefined && val.valor_texto.trim() !== ""))
+        .map(([pergunta_id, val]) => ({
+          pergunta_id,
+          valor_nota: val.valor_nota,
+          valor_texto: val.valor_texto,
+        }));
 
       await saveRespostaPublica(hash, itens);
 
@@ -334,6 +376,8 @@ export function PublicSurveyView({ hash }: PublicSurveyViewProps) {
                 setHasStarted(false);
                 setCurrentQuestionIndex(0);
                 setAnswers({});
+                setSelectedOptsByQ({});
+                setOutrosTexts({});
               }}
               className="text-[11px] underline opacity-70 hover:opacity-100 transition-opacity"
             >
@@ -570,42 +614,103 @@ export function PublicSurveyView({ hash }: PublicSurveyViewProps) {
               </div>
             )}
 
-            {/* TIPO 4: MULTIPLA ESCOLHA (SELECIONAR UMA OPÇÃO) */}
-            {((currentQuestion?.tipo_resposta as string) === "choice" || currentQuestion?.tipo_resposta === "selecao_lista") && (
-              <div className="space-y-2">
-                {(currentQuestion.opcoes_lista || []).map((opcao, optIdx) => {
-                  const isSelected = answers[currentQuestion.id]?.valor_texto === opcao;
-                  return (
-                    <button
-                      key={optIdx}
-                      type="button"
-                      onClick={() => {
-                        handleTextChange(currentQuestion.id, opcao);
-                        setTimeout(() => {
-                          if (currentQuestionIndex < totalQuestions - 1) {
-                            setCurrentQuestionIndex((prev) => prev + 1);
-                          }
-                        }, 300);
-                      }}
-                      className={`w-full p-4 rounded-2xl text-left text-sm sm:text-base font-semibold border-2 transition-all flex items-center justify-between ${
-                        isSelected
-                          ? "text-white shadow-md"
-                          : isDarkCard
-                          ? "bg-white/5 hover:bg-white/10 border-white/15 text-white"
-                          : "bg-black/5 hover:bg-black/10 border-black/10"
-                      }`}
-                      style={{
-                        backgroundColor: isSelected ? visual.primary_color : undefined,
-                        borderColor: isSelected ? visual.primary_color : undefined,
-                      }}
-                    >
-                      <span>{opcao}</span>
-                      {isSelected && <CheckCircle2 className="h-5 w-5" />}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
+            {/* TIPO 4: LISTA DE SELEÇÃO (ÚNICA OU MÚLTIPLA ESCOLHA + OUTROS) */}
+            {((currentQuestion?.tipo_resposta as string) === "choice" || currentQuestion?.tipo_resposta === "selecao_lista") && (() => {
+              const isMulti = Boolean(currentQuestion.multipla_escolha);
+              const selectedOpts = selectedOptsByQ[currentQuestion.id] || [];
+              const hasOutrosSelected = selectedOpts.some(isOutrosOption);
+              const outrosVal = outrosTexts[currentQuestion.id] || "";
+
+              return (
+                <div className="space-y-3">
+                  {isMulti && (
+                    <p className="text-xs opacity-75 font-medium">
+                      Você pode selecionar uma ou mais alternativas:
+                    </p>
+                  )}
+
+                  <div className="space-y-2">
+                    {(currentQuestion.opcoes_lista || []).map((opcao, optIdx) => {
+                      const isSelected = selectedOpts.includes(opcao);
+                      return (
+                        <button
+                          key={optIdx}
+                          type="button"
+                          onClick={() => {
+                            if (isMulti) {
+                              const nextOpts = isSelected
+                                ? selectedOpts.filter((o) => o !== opcao)
+                                : [...selectedOpts, opcao];
+                              setSelectedOptsByQ((prev) => ({ ...prev, [currentQuestion.id]: nextOpts }));
+                              syncSelecaoAnswer(currentQuestion, nextOpts, outrosVal);
+                            } else {
+                              const nextOpts = [opcao];
+                              setSelectedOptsByQ((prev) => ({ ...prev, [currentQuestion.id]: nextOpts }));
+                              syncSelecaoAnswer(currentQuestion, nextOpts, outrosVal);
+                              if (!isOutrosOption(opcao)) {
+                                setTimeout(() => {
+                                  if (currentQuestionIndex < totalQuestions - 1) {
+                                    setCurrentQuestionIndex((prev) => prev + 1);
+                                  }
+                                }, 300);
+                              }
+                            }
+                          }}
+                          className={`w-full p-4 rounded-2xl text-left text-sm sm:text-base font-semibold border-2 transition-all flex items-center justify-between gap-3 ${
+                            isSelected
+                              ? "text-white shadow-md"
+                              : isDarkCard
+                              ? "bg-white/5 hover:bg-white/10 border-white/15 text-white"
+                              : "bg-black/5 hover:bg-black/10 border-black/10"
+                          }`}
+                          style={{
+                            backgroundColor: isSelected ? visual.primary_color : undefined,
+                            borderColor: isSelected ? visual.primary_color : undefined,
+                          }}
+                        >
+                          <span>{opcao}</span>
+                          {isMulti ? (
+                            isSelected ? (
+                              <CheckSquare className="h-5 w-5 shrink-0" />
+                            ) : (
+                              <Square className="h-5 w-5 shrink-0 opacity-50" />
+                            )
+                          ) : (
+                            isSelected && <CheckCircle2 className="h-5 w-5 shrink-0" />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {hasOutrosSelected && (
+                    <div className="pt-2 space-y-1.5 animate-in fade-in slide-in-from-top-2 duration-200">
+                      <label className="text-xs font-semibold opacity-85 block">
+                        Especifique sua resposta (Outros){currentQuestion.obrigatorio ? " *" : ""}:
+                      </label>
+                      <Input
+                        autoFocus
+                        value={outrosVal}
+                        onChange={(e) => {
+                          const nextText = e.target.value;
+                          setOutrosTexts((prev) => ({ ...prev, [currentQuestion.id]: nextText }));
+                          syncSelecaoAnswer(currentQuestion, selectedOpts, nextText);
+                        }}
+                        placeholder="Digite aqui..."
+                        className={`w-full text-sm sm:text-base h-12 px-4 rounded-xl border-2 ${
+                          isDarkCard
+                            ? "bg-white/5 border-white/20 text-white placeholder:text-white/40"
+                            : "bg-black/5 border-black/15"
+                        }`}
+                        style={{
+                          borderColor: outrosVal.trim() ? visual.primary_color : undefined,
+                        }}
+                      />
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
           </div>
 
           {/* Navegação Inferior (Voltar / Avançar / Concluir) */}

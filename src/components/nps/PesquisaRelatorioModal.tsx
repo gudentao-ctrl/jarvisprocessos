@@ -447,7 +447,9 @@ export function PesquisaRelatorioModal({
                           : q.tipo === "escala_1_5"
                           ? "Escala (1 a 5)"
                           : q.tipo === "selecao_lista"
-                          ? "Lista de Seleção"
+                          ? q.multiplaEscolha
+                            ? "Lista de Seleção (Múltipla Escolha)"
+                            : "Lista de Seleção"
                           : "Texto Aberto"}{" "}
                         • {q.totalRespostas} respostas computadas
                       </p>
@@ -488,6 +490,27 @@ export function PesquisaRelatorioModal({
                           );
                         })}
                       </div>
+
+                      {q.outrosComentarios && q.outrosComentarios.length > 0 && (
+                        <div className="pt-3 mt-2 border-t space-y-2">
+                          <p className="text-[11px] font-semibold text-muted-foreground">
+                            Respostas especificadas em "Outros" ({q.outrosComentarios.length}):
+                          </p>
+                          <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+                            {q.outrosComentarios.map((oc, ocIdx) => (
+                              <div
+                                key={ocIdx}
+                                className="p-2.5 rounded-lg bg-muted/20 border text-xs flex items-start justify-between gap-3"
+                              >
+                                <span className="text-foreground">"{oc.texto}"</span>
+                                <span className="text-[10px] text-muted-foreground shrink-0">
+                                  {new Date(oc.data).toLocaleDateString("pt-BR")}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
