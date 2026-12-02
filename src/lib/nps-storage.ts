@@ -16,7 +16,7 @@ export function generatePublicSurveyLink(survey: Pesquisa, origin?: string): str
 }
 export const NPS_REALTIME_CHANNEL = "maia_nps_sync_hub_v1";
 
-function parseSelecaoListaItems(
+export function parseSelecaoListaItems(
   valorTexto: string,
   opcoesLista: string[] = [],
 ): Array<{ option: string; customText?: string }> {
@@ -66,7 +66,7 @@ function parseSelecaoListaItems(
   });
 }
 
-function formatSelecaoListaForExport(valorTexto: string): string {
+export function formatSelecaoListaForExport(valorTexto: string): string {
   const trimmed = valorTexto.trim();
   if (trimmed.startsWith("[")) {
     try {
@@ -176,12 +176,12 @@ function sanitizeSurveyConfigVisual(cv?: any): ConfigVisualPesquisa {
   return clean;
 }
 
-function sortPerguntasByOrdem(perguntas?: PesquisaPergunta[]): PesquisaPergunta[] {
+export function sortPerguntasByOrdem(perguntas?: PesquisaPergunta[]): PesquisaPergunta[] {
   if (!Array.isArray(perguntas)) return [];
   return [...perguntas].sort((a, b) => (a.ordem ?? 0) - (b.ordem ?? 0));
 }
 
-function normalizePesquisa(p: Pesquisa): Pesquisa {
+export function normalizePesquisa(p: Pesquisa): Pesquisa {
   const cv = sanitizeSurveyConfigVisual(p.config_visual);
   const multiIds = new Set<string>(Array.isArray(cv.multipla_escolha_ids) ? cv.multipla_escolha_ids : []);
   const perguntas = sortPerguntasByOrdem(p.perguntas).map((q) => ({
