@@ -181,6 +181,20 @@ function sortPerguntasByOrdem(perguntas?: PesquisaPergunta[]): PesquisaPergunta[
   return [...perguntas].sort((a, b) => (a.ordem ?? 0) - (b.ordem ?? 0));
 }
 
+function normalizePesquisa(p: Pesquisa): Pesquisa {
+  const cv = sanitizeSurveyConfigVisual(p.config_visual);
+  const multiIds = new Set<string>(Array.isArray(cv.multipla_escolha_ids) ? cv.multipla_escolha_ids : []);
+  const perguntas = sortPerguntasByOrdem(p.perguntas).map((q) => ({
+    ...q,
+    multipla_escolha: Boolean(q.multipla_escolha || multiIds.has(q.id)),
+  }));
+  return {
+    ...p,
+    config_visual: cv,
+    perguntas,
+  };
+}
+
 // ---------------------------------------------------------------------------
 // OPERAÇÕES DE PESQUISA (CRUD)
 // ---------------------------------------------------------------------------
@@ -189,11 +203,7 @@ export async function getPesquisasList(companyId?: string | null): Promise<Pesqu
   if (companyId) query = query.eq("empresa_id", companyId);
   const { data, error } = await query;
   if (error) throw new Error("Não foi possível carregar as pesquisas.");
-  return enrichPesquisas((data || []).map((row: any) => ({
-    ...row,
-    perguntas: sortPerguntasByOrdem(row.perguntas),
-    config_visual: sanitizeSurveyConfigVisual(row.config_visual),
-  })) as unknown as Pesquisa[]);
+  return enrichPesquisas((data || []).map((row: any) => normalizePesquisa(row as unknown as Pesquisa)));
 }
 
 export async function getPesquisaByHash(token: string): Promise<Pesquisa | null> {
@@ -201,30 +211,31 @@ export async function getPesquisaByHash(token: string): Promise<Pesquisa | null>
   const { data, error } = await supabase.rpc("get_public_survey", { _token: token });
   if (error) throw new Error("Não foi possível carregar a pesquisa.");
   const p = data as unknown as Pesquisa | null;
-  if (p) {
-    p.perguntas = sortPerguntasByOrdem(p.perguntas);
-    p.config_visual = sanitizeSurveyConfigVisual(p.config_visual);
-  }
-  return p;
+  return p ? normalizePesquisa(p) : null;
 }
 
 export async function getPesquisaById(id: string): Promise<Pesquisa | null> {
   const { data, error } = await supabase.from("pesquisas").select("*, perguntas:pesquisa_perguntas(*)").eq("id", id).maybeSingle();
   if (error) throw new Error("Não foi possível carregar a pesquisa.");
   const p = data as unknown as Pesquisa | null;
-  if (p) {
-    p.perguntas = sortPerguntasByOrdem(p.perguntas);
-    p.config_visual = sanitizeSurveyConfigVisual(p.config_visual);
-  }
-  return p;
+  return p ? normalizePesquisa(p) : null;
 }
 
 export async function savePesquisa(payload: Partial<Pesquisa>): Promise<Pesquisa> {
   const empresaId = payload.empresa_id || payload.company_id;
   if (!empresaId) throw new Error("Selecione a empresa da pesquisa.");
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-  const perguntas = (payload.perguntas || []).map((q, index) => ({ ...q, id: uuid.test(q.id || "") ? q.id : crypto.randomUUID(), ordem: index + 1 }));
-  const sanitizedVisual = sanitizeSurveyConfigVisual(payload.config_visual);
+  const perguntas = (payload.perguntas || []).map((q, index) => ({
+    ...q,
+    id: uuid.test(q.id || "") ? q.id! : crypto.randomUUID(),
+    ordem: index + 1,
+    multipla_escolha: Boolean(q.multipla_escolha),
+  }));
+  const multiplaEscolhaIds = perguntas.filter((q) => q.multipla_escolha).map((q) => q.id);
+  const sanitizedVisual: ConfigVisualPesquisa = {
+    ...sanitizeSurveyConfigVisual(payload.config_visual),
+    multipla_escolha_ids: multiplaEscolhaIds,
+  };
   const definition = { id: payload.id || crypto.randomUUID(), empresa_id: empresaId, titulo: payload.titulo || "Nova pesquisa", descricao: payload.descricao || "", tipo: payload.tipo || "nps", status: payload.status || "ativa", config_visual: sanitizedVisual, perguntas };
   const { data: id, error } = await supabase.rpc("save_survey_definition", { _survey: definition as any });
   if (error) throw new Error("Não foi possível salvar a pesquisa e suas perguntas. Confira suas permissões.");

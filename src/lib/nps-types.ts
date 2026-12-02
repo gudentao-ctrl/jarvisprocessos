@@ -21,6 +21,7 @@ export interface ConfigVisualPesquisa {
   thanks_msg?: string;
   mensagem_agradecimento?: string;
   permitir_anonimo?: boolean;
+  multipla_escolha_ids?: string[];
 }
 
 export interface PesquisaPergunta {
