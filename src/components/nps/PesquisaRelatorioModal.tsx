@@ -163,12 +163,12 @@ export function PesquisaRelatorioModal({
   return (
     <>
       <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-        <DialogContent className="max-w-5xl max-h-[92vh] flex flex-col p-0 overflow-hidden">
+        <DialogContent className="w-[calc(100%-1rem)] sm:w-[calc(100%-2rem)] max-w-5xl h-[92dvh] max-h-[92dvh] min-h-0 flex flex-col gap-0 p-0 overflow-hidden">
           {/* Header com Identidade Visual Maia */}
-          <DialogHeader className="p-6 pb-4 border-b bg-gradient-to-r from-[#3E100C]/5 via-[#E05A10]/5 to-transparent">
+          <DialogHeader className="shrink-0 p-4 sm:p-6 pb-4 border-b text-left bg-muted/20">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <div className="flex items-center gap-2">
+              <div className="min-w-0 pr-10">
+                <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-2">
                   <Badge
                     className={
                       pesquisa.tipo === "enps"
@@ -178,7 +178,7 @@ export function PesquisaRelatorioModal({
                   >
                     {pesquisa.tipo.toUpperCase()}
                   </Badge>
-                  <DialogTitle className="text-xl font-bold text-[#3E100C]">
+                  <DialogTitle className="min-w-0 break-words text-base sm:text-xl leading-snug font-bold text-foreground">
                     {pesquisa.titulo}
                   </DialogTitle>
                 </div>
@@ -187,7 +187,7 @@ export function PesquisaRelatorioModal({
                 </p>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="grid grid-cols-2 sm:flex shrink-0 gap-2">
                 <Button
                   variant="outline"
                   size="sm"
@@ -195,10 +195,10 @@ export function PesquisaRelatorioModal({
                     setConfirmInput("");
                     setIsResetConfirmOpen(true);
                   }}
-                  className="border-rose-300 text-rose-700 hover:bg-rose-50 hover:text-rose-800 text-xs font-semibold"
+                  className="min-w-0 px-2 border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive text-xs font-semibold"
                   title="Apaga as respostas coletadas para começar uma nova coleta nesta mesma pesquisa"
                 >
-                  <RotateCcw className="h-3.5 w-3.5 mr-1.5" />
+                  <RotateCcw className="h-3.5 w-3.5 mr-1.5 shrink-0" />
                   Reiniciar Pesquisa
                 </Button>
 
@@ -206,10 +206,11 @@ export function PesquisaRelatorioModal({
                   variant="outline"
                   size="sm"
                   onClick={handleExportExcel}
-                  className="border-emerald-600/40 text-emerald-700 hover:bg-emerald-50 text-xs font-semibold"
+                  className="min-w-0 px-2 text-xs font-semibold"
                 >
-                  <Download className="h-4 w-4 mr-1.5" />
-                  Exportar para Excel (.xlsx)
+                  <Download className="h-4 w-4 mr-1.5 shrink-0" />
+                  <span className="sm:hidden">Exportar Excel</span>
+                  <span className="hidden sm:inline">Exportar para Excel (.xlsx)</span>
                 </Button>
               </div>
             </div>
@@ -219,35 +220,38 @@ export function PesquisaRelatorioModal({
         <Tabs
           value={activeTab}
           onValueChange={(v) => setActiveTab(v as any)}
-          className="flex-1 flex flex-col overflow-hidden"
+          className="min-h-0 min-w-0 flex-1 flex flex-col overflow-hidden"
         >
-          <div className="px-6 border-b bg-muted/20">
-            <TabsList className="bg-transparent h-12 p-0 space-x-6 border-b-0">
+          <div className="shrink-0 min-w-0 px-2 sm:px-6 border-b bg-muted/20">
+            <TabsList className="grid grid-cols-3 w-full bg-transparent h-auto p-0 border-b-0">
               <TabsTrigger
                 value="visao_geral"
-                className="data-[state=active]:border-b-2 data-[state=active]:border-[#E05A10] data-[state=active]:text-[#E05A10] rounded-none px-2 py-3 font-medium text-xs flex items-center gap-1.5"
+                className="min-w-0 min-h-12 whitespace-normal data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:text-primary rounded-none px-1 sm:px-2 py-3 font-medium text-xs flex items-center gap-1.5"
               >
-                <TrendingUp className="h-4 w-4" />
-                Visão Geral & Score NPS
+                <TrendingUp className="h-4 w-4 shrink-0" />
+                <span className="sm:hidden">Resumo</span>
+                <span className="hidden sm:inline">Visão Geral & Score NPS</span>
               </TabsTrigger>
               <TabsTrigger
                 value="questoes"
-                className="data-[state=active]:border-b-2 data-[state=active]:border-[#E05A10] data-[state=active]:text-[#E05A10] rounded-none px-2 py-3 font-medium text-xs flex items-center gap-1.5"
+                className="min-w-0 min-h-12 whitespace-normal data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:text-primary rounded-none px-1 sm:px-2 py-3 font-medium text-xs flex items-center gap-1.5"
               >
-                <Award className="h-4 w-4" />
-                Métricas por Questão ({relatorio.perguntas.length})
+                <Award className="h-4 w-4 shrink-0" />
+                <span className="sm:hidden">Questões ({relatorio.perguntas.length})</span>
+                <span className="hidden sm:inline">Métricas por Questão ({relatorio.perguntas.length})</span>
               </TabsTrigger>
               <TabsTrigger
                 value="feedbacks"
-                className="data-[state=active]:border-b-2 data-[state=active]:border-[#E05A10] data-[state=active]:text-[#E05A10] rounded-none px-2 py-3 font-medium text-xs flex items-center gap-1.5"
+                className="min-w-0 min-h-12 whitespace-normal data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:text-primary rounded-none px-1 sm:px-2 py-3 font-medium text-xs flex items-center gap-1.5"
               >
-                <MessageSquare className="h-4 w-4" />
-                Feedbacks & Comentários ({relatorio.feedbacksAbertos.length})
+                <MessageSquare className="h-4 w-4 shrink-0" />
+                <span className="sm:hidden">Feedbacks ({relatorio.feedbacksAbertos.length})</span>
+                <span className="hidden sm:inline">Feedbacks & Comentários ({relatorio.feedbacksAbertos.length})</span>
               </TabsTrigger>
             </TabsList>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-6 space-y-6">
+          <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain p-3 sm:p-6 space-y-6 [overflow-wrap:anywhere]">
             {/* ABA 1: VISÃO GERAL */}
             <TabsContent value="visao_geral" className="m-0 space-y-6">
               {/* Big Numbers Grid */}
@@ -329,8 +333,8 @@ export function PesquisaRelatorioModal({
 
               {/* Barra Segmentada de Distribuição */}
               <div className="p-5 rounded-2xl border bg-card shadow-sm space-y-4">
-                <div className="flex items-center justify-between">
-                  <div>
+                <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+                  <div className="min-w-0">
                     <h3 className="text-sm font-bold text-[#3E100C]">
                       Distribuição Percentual de Satisfação
                     </h3>
@@ -385,9 +389,9 @@ export function PesquisaRelatorioModal({
 
               {/* Feed rápido com os últimos comentários */}
               <div className="p-5 rounded-2xl border bg-card shadow-sm space-y-3">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-bold text-[#3E100C] flex items-center gap-2">
-                    <MessageSquare className="h-4 w-4 text-[#E05A10]" />
+                <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+                  <h3 className="min-w-0 text-sm font-bold text-[#3E100C] flex items-center gap-2">
+                    <MessageSquare className="h-4 w-4 shrink-0 text-[#E05A10]" />
                     Últimos Feedbacks e Comentários Abertos
                   </h3>
                   <Button
@@ -432,13 +436,13 @@ export function PesquisaRelatorioModal({
                   key={idx}
                   className="p-5 rounded-2xl border bg-card shadow-sm space-y-3"
                 >
-                  <div className="flex items-start justify-between">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="h-6 w-6 rounded-full bg-[#3E100C] text-white text-xs font-bold flex items-center justify-center">
+                  <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
+                    <div className="min-w-0">
+                      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-2">
+                        <span className="h-6 w-6 shrink-0 rounded-full bg-[#3E100C] text-white text-xs font-bold flex items-center justify-center">
                           {idx + 1}
                         </span>
-                        <h4 className="text-sm font-bold text-[#3E100C]">{q.perguntaTexto}</h4>
+                        <h4 className="min-w-0 break-words text-sm font-bold text-[#3E100C]">{q.perguntaTexto}</h4>
                       </div>
                       <p className="text-xs text-muted-foreground mt-1 ml-8">
                         Tipo:{" "}
@@ -456,7 +460,7 @@ export function PesquisaRelatorioModal({
                     </div>
 
                     {q.media !== null && (
-                      <div className="text-right">
+                      <div className="shrink-0 text-left sm:text-right ml-8 sm:ml-0">
                         <span className="text-xs text-muted-foreground block">Média Geral</span>
                         <span className="text-xl font-extrabold text-[#E05A10]">
                           {q.media.toFixed(1)}
@@ -471,7 +475,7 @@ export function PesquisaRelatorioModal({
                       <p className="text-[11px] font-semibold text-muted-foreground">
                         {q.tipo === "selecao_lista" ? "Distribuição das Alternativas:" : "Frequência de Notas:"}
                       </p>
-                      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2">
+                      <div className={q.tipo === "selecao_lista" ? "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2" : "grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2"}>
                         {Object.entries(q.distribuicao).map(([nota, count]) => {
                           const pct =
                             q.totalRespostas > 0
@@ -480,7 +484,7 @@ export function PesquisaRelatorioModal({
                           return (
                             <div
                               key={nota}
-                              className="p-2 rounded-lg bg-muted/30 border text-center space-y-1"
+                              className="min-w-0 break-words p-2 rounded-lg bg-muted/30 border text-center space-y-1"
                             >
                               <span className="text-xs font-bold block">{nota}</span>
                               <span className="text-[11px] text-muted-foreground block font-medium">
@@ -496,13 +500,13 @@ export function PesquisaRelatorioModal({
                           <p className="text-[11px] font-semibold text-muted-foreground">
                             Respostas especificadas em "Outros" ({q.outrosComentarios.length}):
                           </p>
-                          <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+                          <div className="space-y-1.5 sm:max-h-48 sm:overflow-y-auto sm:pr-1">
                             {q.outrosComentarios.map((oc, ocIdx) => (
                               <div
                                 key={ocIdx}
                                 className="p-2.5 rounded-lg bg-muted/20 border text-xs flex items-start justify-between gap-3"
                               >
-                                <span className="text-foreground">"{oc.texto}"</span>
+                                <span className="min-w-0 break-words text-foreground">"{oc.texto}"</span>
                                 <span className="text-[10px] text-muted-foreground shrink-0">
                                   {new Date(oc.data).toLocaleDateString("pt-BR")}
                                 </span>
@@ -530,7 +534,7 @@ export function PesquisaRelatorioModal({
                     key={idx}
                     className="p-4 rounded-xl border bg-card shadow-sm space-y-2 hover:border-[#E05A10]/30 transition-all"
                   >
-                    <div className="flex items-center justify-between text-xs">
+                    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 text-xs">
                       <span className="font-semibold text-[#3E100C]">
                         {f.respondente || "Anônimo"}
                       </span>
@@ -538,7 +542,7 @@ export function PesquisaRelatorioModal({
                         {new Date(f.data).toLocaleString("pt-BR")}
                       </span>
                     </div>
-                    <Badge variant="outline" className="text-[10px] text-muted-foreground">
+                    <Badge variant="outline" className="max-w-full whitespace-normal break-words text-[10px] text-muted-foreground">
                       {f.perguntaTexto}
                     </Badge>
                     <p className="text-sm text-foreground bg-muted/20 p-3 rounded-lg border">
@@ -550,7 +554,7 @@ export function PesquisaRelatorioModal({
             </TabsContent>
           </div>
 
-          <DialogFooter className="p-4 border-t bg-muted/10 flex items-center justify-between sm:justify-between w-full">
+          <DialogFooter className="shrink-0 p-3 sm:p-4 border-t bg-muted/10 grid grid-cols-2 gap-2 sm:space-x-0 items-center w-full">
             <Button
               variant="outline"
               size="sm"
@@ -558,13 +562,13 @@ export function PesquisaRelatorioModal({
                 setConfirmInput("");
                 setIsResetConfirmOpen(true);
               }}
-              className="border-rose-300 text-rose-700 hover:bg-rose-50 hover:text-rose-800 text-xs font-semibold"
+              className="min-w-0 px-2 border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive text-xs font-semibold"
             >
               <RotateCcw className="h-3.5 w-3.5 mr-1.5" />
               Reiniciar Pesquisa
             </Button>
 
-            <Button variant="outline" onClick={onClose}>
+            <Button variant="outline" size="sm" className="min-w-0 px-2 text-xs" onClick={onClose}>
               Fechar Relatório
             </Button>
           </DialogFooter>

@@ -1,5 +1,7 @@
 # Roadmap
 
+- [x] Relatório NPS no celular: abas e campos sem cortes; 12 questões reais acessíveis em 320/390/522 px, computador e orientação horizontal; 48 respostas preservadas, sem operações de alteração; nove testes passaram.
+
 - [ ] Corrigir envio da pesquisa que acusa perguntas obrigatórias após preenchimento; reproduzir transições rápidas e validar envio no computador/celular.
 
 - [x] Arquivo enviado aplicado: múltiplas escolhas nas pesquisas com validação e preservação de perguntas respondidas; nove testes passaram, envio real conferido no computador/celular e dados temporários excluídos; erros existentes de publicação corrigidos.
