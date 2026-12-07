@@ -66,6 +66,28 @@ export function parseSelecaoListaItems(
   });
 }
 
+export function computeBalancedPercentages(counts: number[]): number[] {
+  const total = counts.reduce((acc, c) => acc + Math.max(0, c), 0);
+  if (total <= 0) return counts.map(() => 0);
+
+  const exact = counts.map((c, idx) => {
+    const val = (Math.max(0, c) / total) * 100;
+    const floored = Math.floor(val);
+    return { idx, floored, remainder: val - floored };
+  });
+
+  let remaining = 100 - exact.reduce((acc, item) => acc + item.floored, 0);
+  const byRemainder = [...exact].sort((a, b) => b.remainder - a.remainder);
+  for (let i = 0; i < byRemainder.length && remaining > 0; i++) {
+    if (counts[byRemainder[i].idx] > 0) {
+      exact[byRemainder[i].idx].floored += 1;
+      remaining -= 1;
+    }
+  }
+
+  return exact.map((item) => item.floored);
+}
+
 export function formatSelecaoListaForExport(valorTexto: string): string {
   const trimmed = valorTexto.trim();
   if (trimmed.startsWith("[")) {

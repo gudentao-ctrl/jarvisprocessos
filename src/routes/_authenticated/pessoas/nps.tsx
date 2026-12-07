@@ -488,7 +488,7 @@ function NpsDashboardPage() {
                       </a>
                     </div>
                   </div>
-                  <SurveyQrCode url={generatePublicSurveyLink(pesquisa)} title={pesquisa.titulo} active={pesquisa.status === "ativa"} />
+                  <SurveyQrCode url={generatePublicSurveyLink(pesquisa)} title={pesquisa.titulo} active={pesquisa.status === "ativa"} pesquisa={pesquisa} />
                 </div>
 
                 {/* Ações Inferiores do Card */}

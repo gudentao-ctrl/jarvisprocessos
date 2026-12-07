@@ -35,7 +35,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import type { Pesquisa, NpsRelatorioConsolidado } from "@/lib/nps-types";
-import { resetRespostasPesquisa } from "@/lib/nps-storage";
+import { computeBalancedPercentages, resetRespostasPesquisa } from "@/lib/nps-storage";
 
 interface PesquisaRelatorioModalProps {
   isOpen: boolean;
@@ -470,17 +470,23 @@ export function PesquisaRelatorioModal({
                   </div>
 
                   {/* Distribuição por nota ou opção selecionada */}
-                  {q.distribuicao && Object.keys(q.distribuicao).length > 0 && (
+                  {q.distribuicao && Object.keys(q.distribuicao).length > 0 && (() => {
+                    const entries = Object.entries(q.distribuicao);
+                    const totalMarcacoes = entries.reduce((acc, [, count]) => acc + count, 0);
+                    const balancedPcts = computeBalancedPercentages(entries.map(([, count]) => count));
+
+                    return (
                     <div className="space-y-2 pt-2 border-t">
                       <p className="text-[11px] font-semibold text-muted-foreground">
-                        {q.tipo === "selecao_lista" ? "Distribuição das Alternativas:" : "Frequência de Notas:"}
+                        {q.tipo === "selecao_lista"
+                          ? q.multiplaEscolha
+                            ? `Distribuição das Alternativas (${totalMarcacoes} marcações • total 100%):`
+                            : `Distribuição das Alternativas (${totalMarcacoes} respostas):`
+                          : `Frequência de Notas (${totalMarcacoes} respostas):`}
                       </p>
                       <div className={q.tipo === "selecao_lista" ? "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2" : "grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2"}>
-                        {Object.entries(q.distribuicao).map(([nota, count]) => {
-                          const pct =
-                            q.totalRespostas > 0
-                              ? Math.round((count / q.totalRespostas) * 100)
-                              : 0;
+                        {entries.map(([nota, count], entryIdx) => {
+                          const pct = balancedPcts[entryIdx] ?? 0;
                           return (
                             <div
                               key={nota}
@@ -516,7 +522,8 @@ export function PesquisaRelatorioModal({
                         </div>
                       )}
                     </div>
-                  )}
+                    );
+                  })()}
                 </div>
               ))}
             </TabsContent>

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  computeBalancedPercentages,
   formatSelecaoListaForExport,
   normalizePesquisa,
   parseSelecaoListaItems,
@@ -82,5 +83,16 @@ describe("NPS/eNPS seleção em lista, múltipla escolha, Outros e ordenação",
     expect(
       formatSelecaoListaForExport(JSON.stringify(["Atendimento", "Outros: Suporte técnico"])),
     ).toBe("Atendimento, Outros: Suporte técnico");
+  });
+
+  it("calcula percentuais balanceados fechando em exatamente 100% para múltipla escolha", () => {
+    const p1 = computeBalancedPercentages([1, 1, 1]);
+    expect(p1.reduce((a, b) => a + b, 0)).toBe(100);
+
+    const p2 = computeBalancedPercentages([8, 7, 5, 0]);
+    expect(p2).toEqual([40, 35, 25, 0]);
+    expect(p2.reduce((a, b) => a + b, 0)).toBe(100);
+
+    expect(computeBalancedPercentages([0, 0])).toEqual([0, 0]);
   });
 });
