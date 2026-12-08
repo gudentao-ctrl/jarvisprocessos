@@ -32,10 +32,15 @@ import {
   Calendar,
   ExternalLink,
   RotateCcw,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import type { Pesquisa, NpsRelatorioConsolidado } from "@/lib/nps-types";
-import { computeBalancedPercentages, resetRespostasPesquisa } from "@/lib/nps-storage";
+import {
+  buildRelatorioConsolidado,
+  computeBalancedPercentages,
+  resetRespostasPesquisa,
+} from "@/lib/nps-storage";
 
 interface PesquisaRelatorioModalProps {
   isOpen: boolean;
@@ -53,12 +58,24 @@ export function PesquisaRelatorioModal({
   onResetSuccess,
 }: PesquisaRelatorioModalProps) {
   const [activeTab, setActiveTab] = useState<"visao_geral" | "questoes" | "feedbacks">("visao_geral");
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
   const [isResetConfirmOpen, setIsResetConfirmOpen] = useState(false);
   const [confirmInput, setConfirmInput] = useState("");
   const [isResetting, setIsResetting] = useState(false);
 
+  const hasDateFilter = Boolean(startDate || endDate);
+
+  const filteredRelatorio = useMemo(() => {
+    if (!hasDateFilter || !relatorio.respostasOriginais) return relatorio;
+    return buildRelatorioConsolidado(relatorio.pesquisa, relatorio.respostasOriginais, {
+      startDate,
+      endDate,
+    });
+  }, [relatorio, startDate, endDate, hasDateFilter]);
+
   const zonaColor = useMemo(() => {
-    switch (relatorio.zona) {
+    switch (filteredRelatorio.zona) {
       case "Excelente":
         return "text-emerald-700 bg-emerald-50 border-emerald-300";
       case "Muito Bom":
@@ -70,13 +87,17 @@ export function PesquisaRelatorioModal({
       default:
         return "text-muted-foreground bg-muted";
     }
-  }, [relatorio.zona]);
+  }, [filteredRelatorio.zona]);
 
   // Exportar para Excel usando XLSX
   const handleExportExcel = async () => {
     try {
       const XLSX = await import("xlsx");
       const wb = XLSX.utils.book_new();
+
+      const periodoTexto = hasDateFilter
+        ? `${startDate ? new Date(`${startDate}T00:00:00`).toLocaleDateString("pt-BR") : "Início"} até ${endDate ? new Date(`${endDate}T00:00:00`).toLocaleDateString("pt-BR") : "Hoje"}`
+        : "Todo o período";
 
       // Aba 1: Resumo Executivo
       const resumoData = [
@@ -85,19 +106,20 @@ export function PesquisaRelatorioModal({
         ["Pesquisa:", pesquisa.titulo],
         ["Tipo:", pesquisa.tipo.toUpperCase()],
         ["Hash de Acesso:", pesquisa.hash_publico],
-        ["Total de Respostas:", relatorio.totalRespostas],
-        ["Score NPS / eNPS:", relatorio.scoreNps],
-        ["Zona de Classificação:", relatorio.zona],
-        ["Promotores (9-10):", `${relatorio.promotores} (${relatorio.pctPromotores}%)`],
-        ["Neutros (7-8):", `${relatorio.neutros} (${relatorio.pctNeutros}%)`],
-        ["Detratores (0-6):", `${relatorio.detratores} (${relatorio.pctDetratores}%)`],
+        ["Período Filtrado:", periodoTexto],
+        ["Total de Respostas:", filteredRelatorio.totalRespostas],
+        ["Score NPS / eNPS:", filteredRelatorio.scoreNps],
+        ["Zona de Classificação:", filteredRelatorio.zona],
+        ["Promotores (9-10):", `${filteredRelatorio.promotores} (${filteredRelatorio.pctPromotores}%)`],
+        ["Neutros (7-8):", `${filteredRelatorio.neutros} (${filteredRelatorio.pctNeutros}%)`],
+        ["Detratores (0-6):", `${filteredRelatorio.detratores} (${filteredRelatorio.pctDetratores}%)`],
         ["Data da Exportação:", new Date().toLocaleString("pt-BR")],
       ];
       const wsResumo = XLSX.utils.aoa_to_sheet(resumoData);
       XLSX.utils.book_append_sheet(wb, wsResumo, "Resumo");
 
       // Aba 2: Respostas Brutas
-      const respostasRows = relatorio.respostasBrutas.map((r) => {
+      const respostasRows = filteredRelatorio.respostasBrutas.map((r) => {
         const row: Record<string, string | number> = {
           "ID Resposta": r.id,
           "Data Envio": r.data,
@@ -113,7 +135,7 @@ export function PesquisaRelatorioModal({
       }
 
       // Aba 3: Comentários e Feedbacks Abertos
-      const feedbacksRows = relatorio.feedbacksAbertos.map((f, i) => ({
+      const feedbacksRows = filteredRelatorio.feedbacksAbertos.map((f, i) => ({
         "#": i + 1,
         "Pergunta": f.perguntaTexto,
         "Comentário": f.comentario,
@@ -183,7 +205,10 @@ export function PesquisaRelatorioModal({
                   </DialogTitle>
                 </div>
                 <p className="text-xs text-muted-foreground mt-1">
-                  Análise de satisfação consolidada • {relatorio.totalRespostas} resposta(s) coletada(s)
+                  Análise de satisfação consolidada •{" "}
+                  {hasDateFilter
+                    ? `${filteredRelatorio.totalRespostas} de ${relatorio.totalRespostas} resposta(s) no período`
+                    : `${relatorio.totalRespostas} resposta(s) coletada(s)`}
                 </p>
               </div>
 
@@ -237,18 +262,69 @@ export function PesquisaRelatorioModal({
                 className="min-w-0 min-h-12 whitespace-normal data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:text-primary rounded-none px-1 sm:px-2 py-3 font-medium text-xs flex items-center gap-1.5"
               >
                 <Award className="h-4 w-4 shrink-0" />
-                <span className="sm:hidden">Questões ({relatorio.perguntas.length})</span>
-                <span className="hidden sm:inline">Métricas por Questão ({relatorio.perguntas.length})</span>
+                <span className="sm:hidden">Questões ({filteredRelatorio.perguntas.length})</span>
+                <span className="hidden sm:inline">Métricas por Questão ({filteredRelatorio.perguntas.length})</span>
               </TabsTrigger>
               <TabsTrigger
                 value="feedbacks"
                 className="min-w-0 min-h-12 whitespace-normal data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:text-primary rounded-none px-1 sm:px-2 py-3 font-medium text-xs flex items-center gap-1.5"
               >
                 <MessageSquare className="h-4 w-4 shrink-0" />
-                <span className="sm:hidden">Feedbacks ({relatorio.feedbacksAbertos.length})</span>
-                <span className="hidden sm:inline">Feedbacks & Comentários ({relatorio.feedbacksAbertos.length})</span>
+                <span className="sm:hidden">Feedbacks ({filteredRelatorio.feedbacksAbertos.length})</span>
+                <span className="hidden sm:inline">Feedbacks & Comentários ({filteredRelatorio.feedbacksAbertos.length})</span>
               </TabsTrigger>
             </TabsList>
+          </div>
+
+          {/* Barra de Filtro por Data */}
+          <div className="shrink-0 px-3 sm:px-6 py-2.5 border-b bg-background flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+                <Calendar className="h-3.5 w-3.5 text-[#E05A10]" />
+                <span>Filtrar por data:</span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <Input
+                  type="date"
+                  value={startDate}
+                  onChange={(e) => setStartDate(e.target.value)}
+                  className="h-8 w-[132px] text-xs"
+                  aria-label="Data inicial"
+                  title="Data inicial"
+                />
+                <span className="text-xs text-muted-foreground">até</span>
+                <Input
+                  type="date"
+                  value={endDate}
+                  onChange={(e) => setEndDate(e.target.value)}
+                  className="h-8 w-[132px] text-xs"
+                  aria-label="Data final"
+                  title="Data final"
+                />
+              </div>
+              {hasDateFilter && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setStartDate("");
+                    setEndDate("");
+                  }}
+                  className="h-8 px-2 text-xs text-muted-foreground hover:text-foreground gap-1"
+                  title="Limpar filtro de data"
+                >
+                  <X className="h-3.5 w-3.5" />
+                  Limpar
+                </Button>
+              )}
+            </div>
+
+            {hasDateFilter && (
+              <Badge variant="outline" className="text-[11px] font-medium border-[#E05A10]/30 text-[#E05A10] bg-[#FFF8F5]">
+                Exibindo {filteredRelatorio.totalRespostas} de {relatorio.totalRespostas} resposta(s)
+              </Badge>
+            )}
           </div>
 
           <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain p-3 sm:p-6 space-y-6 [overflow-wrap:anywhere]">
@@ -262,13 +338,13 @@ export function PesquisaRelatorioModal({
                     <CardTitle className="text-xs font-semibold text-muted-foreground flex items-center justify-between">
                       SCORE {pesquisa.tipo.toUpperCase()}
                       <Badge variant="outline" className={zonaColor}>
-                        Zona {relatorio.zona}
+                        Zona {filteredRelatorio.zona}
                       </Badge>
                     </CardTitle>
                   </CardHeader>
                   <CardContent>
                     <div className="text-4xl font-extrabold text-[#3E100C]">
-                      {relatorio.scoreNps > 0 ? `+${relatorio.scoreNps}` : relatorio.scoreNps}
+                      {filteredRelatorio.scoreNps > 0 ? `+${filteredRelatorio.scoreNps}` : filteredRelatorio.scoreNps}
                     </div>
                     <p className="text-[11px] text-muted-foreground mt-1">
                       Escala oficial de -100 a +100
@@ -286,10 +362,10 @@ export function PesquisaRelatorioModal({
                   </CardHeader>
                   <CardContent>
                     <div className="text-3xl font-bold text-emerald-700">
-                      {relatorio.pctPromotores}%
+                      {filteredRelatorio.pctPromotores}%
                     </div>
                     <p className="text-[11px] text-emerald-800/80 mt-1">
-                      {relatorio.promotores} respondente(s) fiéis e entusiastas
+                      {filteredRelatorio.promotores} respondente(s) fiéis e entusiastas
                     </p>
                   </CardContent>
                 </Card>
@@ -304,10 +380,10 @@ export function PesquisaRelatorioModal({
                   </CardHeader>
                   <CardContent>
                     <div className="text-3xl font-bold text-amber-700">
-                      {relatorio.pctNeutros}%
+                      {filteredRelatorio.pctNeutros}%
                     </div>
                     <p className="text-[11px] text-amber-800/80 mt-1">
-                      {relatorio.neutros} respondente(s) passivos
+                      {filteredRelatorio.neutros} respondente(s) passivos
                     </p>
                   </CardContent>
                 </Card>
@@ -322,10 +398,10 @@ export function PesquisaRelatorioModal({
                   </CardHeader>
                   <CardContent>
                     <div className="text-3xl font-bold text-rose-700">
-                      {relatorio.pctDetratores}%
+                      {filteredRelatorio.pctDetratores}%
                     </div>
                     <p className="text-[11px] text-rose-800/80 mt-1">
-                      {relatorio.detratores} respondente(s) insatisfeitos
+                      {filteredRelatorio.detratores} respondente(s) insatisfeitos
                     </p>
                   </CardContent>
                 </Card>
@@ -339,30 +415,30 @@ export function PesquisaRelatorioModal({
                       Distribuição Percentual de Satisfação
                     </h3>
                     <p className="text-xs text-muted-foreground">
-                      Cálculo: % Promotores ({relatorio.pctPromotores}%) - % Detratores ({relatorio.pctDetratores}%) = Score {relatorio.scoreNps}
+                      Cálculo: % Promotores ({filteredRelatorio.pctPromotores}%) - % Detratores ({filteredRelatorio.pctDetratores}%) = Score {filteredRelatorio.scoreNps}
                     </p>
                   </div>
                   <div className="text-xs font-medium text-muted-foreground">
-                    Total: {relatorio.totalRespostas} respostas
+                    Total: {filteredRelatorio.totalRespostas} respostas
                   </div>
                 </div>
 
                 {/* Barra tricolor */}
                 <div className="h-5 w-full rounded-full overflow-hidden flex bg-muted shadow-inner">
                   <div
-                    style={{ width: `${relatorio.pctPromotores}%` }}
+                    style={{ width: `${filteredRelatorio.pctPromotores}%` }}
                     className="bg-emerald-500 transition-all duration-500"
-                    title={`Promotores: ${relatorio.pctPromotores}%`}
+                    title={`Promotores: ${filteredRelatorio.pctPromotores}%`}
                   />
                   <div
-                    style={{ width: `${relatorio.pctNeutros}%` }}
+                    style={{ width: `${filteredRelatorio.pctNeutros}%` }}
                     className="bg-amber-400 transition-all duration-500"
-                    title={`Neutros: ${relatorio.pctNeutros}%`}
+                    title={`Neutros: ${filteredRelatorio.pctNeutros}%`}
                   />
                   <div
-                    style={{ width: `${relatorio.pctDetratores}%` }}
+                    style={{ width: `${filteredRelatorio.pctDetratores}%` }}
                     className="bg-rose-500 transition-all duration-500"
-                    title={`Detratores: ${relatorio.pctDetratores}%`}
+                    title={`Detratores: ${filteredRelatorio.pctDetratores}%`}
                   />
                 </div>
 
@@ -400,17 +476,17 @@ export function PesquisaRelatorioModal({
                     className="text-xs text-[#E05A10]"
                     onClick={() => setActiveTab("feedbacks")}
                   >
-                    Ver todos ({relatorio.feedbacksAbertos.length})
+                    Ver todos ({filteredRelatorio.feedbacksAbertos.length})
                   </Button>
                 </div>
 
-                {relatorio.feedbacksAbertos.length === 0 ? (
+                {filteredRelatorio.feedbacksAbertos.length === 0 ? (
                   <p className="text-xs text-muted-foreground italic py-3 text-center">
-                    Nenhum feedback aberto registrado nesta pesquisa até o momento.
+                    Nenhum feedback aberto registrado {hasDateFilter ? "no período selecionado" : "nesta pesquisa até o momento"}.
                   </p>
                 ) : (
                   <div className="space-y-2">
-                    {relatorio.feedbacksAbertos.slice(0, 3).map((f, idx) => (
+                    {filteredRelatorio.feedbacksAbertos.slice(0, 3).map((f, idx) => (
                       <div
                         key={idx}
                         className="p-3 rounded-xl bg-muted/30 border text-xs space-y-1"
@@ -431,7 +507,7 @@ export function PesquisaRelatorioModal({
 
             {/* ABA 2: MÉTRICAS POR QUESTÃO */}
             <TabsContent value="questoes" className="m-0 space-y-4">
-              {relatorio.questoesStats.map((q, idx) => (
+              {filteredRelatorio.questoesStats.map((q, idx) => (
                 <div
                   key={idx}
                   className="p-5 rounded-2xl border bg-card shadow-sm space-y-3"
@@ -530,13 +606,15 @@ export function PesquisaRelatorioModal({
 
             {/* ABA 3: FEEDBACKS COMPLETOS */}
             <TabsContent value="feedbacks" className="m-0 space-y-3">
-              {relatorio.feedbacksAbertos.length === 0 ? (
+              {filteredRelatorio.feedbacksAbertos.length === 0 ? (
                 <div className="text-center py-12 text-muted-foreground space-y-2">
                   <MessageSquare className="h-8 w-8 mx-auto opacity-40" />
-                  <p className="text-sm">Nenhum comentário aberto registrado nesta pesquisa.</p>
+                  <p className="text-sm">
+                    Nenhum comentário aberto registrado {hasDateFilter ? "no período selecionado." : "nesta pesquisa."}
+                  </p>
                 </div>
               ) : (
-                relatorio.feedbacksAbertos.map((f, idx) => (
+                filteredRelatorio.feedbacksAbertos.map((f, idx) => (
                   <div
                     key={idx}
                     className="p-4 rounded-xl border bg-card shadow-sm space-y-2 hover:border-[#E05A10]/30 transition-all"

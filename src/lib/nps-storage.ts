@@ -302,11 +302,32 @@ export async function saveRespostaPublica(token: string, itens: Array<{ pergunta
   return true;
 }
 
-export async function getRelatorioConsolidado(pesquisaId: string): Promise<NpsRelatorioConsolidado | null> {
-  const pesquisa = await getPesquisaById(pesquisaId);
-  if (!pesquisa) return null;
+export function filterRespostasByDateRange(
+  respostas: PesquisaResposta[],
+  dateRange?: { startDate?: string; endDate?: string },
+): PesquisaResposta[] {
+  const startDate = dateRange?.startDate?.trim() || "";
+  const endDate = dateRange?.endDate?.trim() || "";
+  if (!startDate && !endDate) return respostas;
 
-  const respostas = await getRespostasByPesquisa(pesquisaId);
+  const startMs = startDate ? new Date(`${startDate}T00:00:00`).getTime() : null;
+  const endMs = endDate ? new Date(`${endDate}T23:59:59.999`).getTime() : null;
+
+  return respostas.filter((r) => {
+    const createdMs = new Date(r.created_at).getTime();
+    if (Number.isNaN(createdMs)) return false;
+    if (startMs !== null && !Number.isNaN(startMs) && createdMs < startMs) return false;
+    if (endMs !== null && !Number.isNaN(endMs) && createdMs > endMs) return false;
+    return true;
+  });
+}
+
+export function buildRelatorioConsolidado(
+  pesquisa: Pesquisa,
+  todasRespostas: PesquisaResposta[],
+  dateRange?: { startDate?: string; endDate?: string },
+): NpsRelatorioConsolidado {
+  const respostas = filterRespostasByDateRange(todasRespostas, dateRange);
   const perguntas = pesquisa.perguntas || [];
 
   // Localiza a pergunta principal de NPS (0 a 10)
@@ -489,7 +510,16 @@ export async function getRelatorioConsolidado(pesquisaId: string): Promise<NpsRe
     questoesStats,
     feedbacksAbertos,
     respostasBrutas,
+    respostasOriginais: todasRespostas,
   };
+}
+
+export async function getRelatorioConsolidado(pesquisaId: string): Promise<NpsRelatorioConsolidado | null> {
+  const pesquisa = await getPesquisaById(pesquisaId);
+  if (!pesquisa) return null;
+
+  const respostas = await getRespostasByPesquisa(pesquisaId);
+  return buildRelatorioConsolidado(pesquisa, respostas);
 }
 
 async function enrichPesquisas(pesquisas: Pesquisa[]): Promise<Pesquisa[]> {

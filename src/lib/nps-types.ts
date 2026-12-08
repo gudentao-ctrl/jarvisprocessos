@@ -119,4 +119,5 @@ export interface NpsRelatorioConsolidado {
     data: string;
     respostas: Record<string, string | number>;
   }>;
+  respostasOriginais?: PesquisaResposta[];
 }
