@@ -220,14 +220,12 @@ export function PublicSurveyView({ hash }: PublicSurveyViewProps) {
     }, 300);
   };
 
-  // Um único avanço por pergunta, mesmo com toques repetidos.
+  // Seleciona a nota (NPS 0-10 ou Estrelas 1-5) sem avanço automático, exigindo clique em "Próxima".
   const handleSelectScore = (perguntaId: string, nota: number) => {
     setAnswers((prev) => ({
       ...prev,
       [perguntaId]: { valor_nota: nota },
     }));
-
-    scheduleAutoAdvance();
   };
 
   const handleTextChange = (perguntaId: string, texto: string) => {
